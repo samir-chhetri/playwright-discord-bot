@@ -1,0 +1,49 @@
+name: Discord Notifications
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    types: [opened, closed]
+  create:
+  delete:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Discord notification
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          EVENT="${{ github.event_name }}"
+          REF="${{ github.ref_name }}"
+          ACTOR="${{ github.actor }}"
+          REPO="${{ github.repository }}"
+          PR_TITLE="${{ github.event.pull_request.title }}"
+          PR_URL="${{ github.event.pull_request.html_url }}"
+          MERGED="${{ github.event.pull_request.merged }}"
+          REF_TYPE="${{ github.event.ref_type }}"
+
+          if [ "$EVENT" = "push" ]; then
+            MSG="📦 **$ACTOR** pushed to \`$REF\` in \`$REPO\`"
+
+          elif [ "$EVENT" = "pull_request" ]; then
+            if [ "$MERGED" = "true" ]; then
+              MSG="✅ **$ACTOR** merged PR: **$PR_TITLE**\n$PR_URL"
+            elif [ "${{ github.event.action }}" = "opened" ]; then
+              MSG="🔔 **$ACTOR** opened PR: **$PR_TITLE**\n$PR_URL"
+            else
+              MSG="🚫 **$ACTOR** closed PR: **$PR_TITLE**\n$PR_URL"
+            fi
+
+          elif [ "$EVENT" = "create" ]; then
+            MSG="🌿 **$ACTOR** created $REF_TYPE \`$REF\` in \`$REPO\`"
+
+          elif [ "$EVENT" = "delete" ]; then
+            MSG="🗑️ **$ACTOR** deleted $REF_TYPE \`$REF\` in \`$REPO\`"
+          fi
+
+          curl -s -X POST "$DISCORD_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -d "{\"content\": \"$MSG\"}"
